@@ -1,0 +1,31 @@
+import os
+from playwright.sync_api import sync_playwright
+with sync_playwright() as w:
+ b=w.chromium.launch(executable_path=os.getenv("CHROME_PATH"),args=['--no-sandbox'])
+ p=b.new_page()
+ p.goto('http://127.0.0.1:8791/create.html')
+ for i in range(3):p.locator('.addr').nth(i).fill('0x'+'1'*40)
+ def check(s):
+  p.click('#review')
+  p.wait_for_function("s=>document.querySelector('#status').textContent.includes(s)",arg=s,timeout=3000)
+  print(p.inner_text('#status'))
+ check('three different')
+ for i in range(3):p.locator('.addr').nth(i).fill('0x'+str(i+1)*40)
+ check('No browser')
+ p.evaluate("""window.ethereum={request:async({method})=>({eth_chainId:'0x38'})[method]}""")
+ check('Switch to BSC')
+ p.evaluate("""void (window.ethereum.request=async({method})=>({eth_chainId:'0x61',eth_accounts:['0x'+'1'.repeat(40)],eth_estimateGas:'0xf0000',eth_getBalance:'0x100000'})[method])""")
+ check('Estimated gas')
+ p.evaluate("""() => { window.calls=[]; window.ethereum.request=async ({method,params})=>{calls.push(method); if(method==="wallet_switchEthereumChain"){if(params[0].chainId!=="0x61")throw Error("wrong chain");if(mode==="reject")throw {code:4001}; if(mode==="unknown")throw {code:4902};chain="0x61";return null} if(method==="wallet_addEthereumChain"){mode="added";return null} return ({eth_chainId:chain,eth_accounts:["0x"+"1".repeat(40)],eth_estimateGas:"0xf0000",eth_getBalance:"0x100000"})[method]};window.chain="0x38"; window.mode="reject"}""")
+ check("declined")
+ assert p.is_disabled("#send")
+ for mode in ["switch","unknown"]:
+  p.evaluate("window.chain='0x38';window.calls=[];window.mode='"+mode+"'")
+  check("Estimated gas")
+  assert p.evaluate("calls.includes('wallet_switchEthereumChain')")
+  assert p.evaluate("calls.includes('wallet_addEthereumChain')")== (mode=="unknown")
+  assert not p.evaluate("calls.includes('eth_sendTransaction')")
+ assert p.is_enabled('#send')
+ p.locator('.addr').first.fill('')
+ assert p.is_disabled('#send')
+ b.close()

@@ -1,0 +1,66 @@
+const $=id=>document.getElementById(id), fields=[...document.querySelectorAll('.addr')];
+let plan,hash;
+function reset(){plan=null;$('send').disabled=true}
+document.querySelectorAll('input').forEach(x=>x.oninput=()=>{reset();$('status').textContent='Review all three addresses before connecting.'});
+for(const e of ['chainChanged','accountsChanged'])window.ethereum?.on?.(e,reset);
+async function run(send){
+ $('review').disabled=$('send').disabled=true;
+ document.querySelectorAll('input').forEach(x=>x.disabled=true);
+ try{
+ const labels=Array.from(document.querySelectorAll('.name'),f=>f.value.trim());
+ if(!validLabels(labels))throw Error('Give each business a distinct label.');
+ const p=fields.map(x=>ethers.getAddress(x.value.trim()));
+ if(new Set(p).size!==3||p.includes(ethers.ZeroAddress))throw Error('Use three different nonzero addresses.');
+ if(!window.ethereum)throw Error('No browser wallet detected.');
+ const wallet=window.ethereum;
+ const onTestnet=async()=>BigInt(await wallet.request({method:'eth_chainId'}))===97n;
+ if(!send){
+   plan=null;
+   $('status').textContent='Connect your account in your wallet.';
+   await wallet.request({method:'eth_requestAccounts'});
+   if(!await onTestnet()){
+     $('status').textContent='Approve the switch to BSC testnet (97) in your wallet.';
+     const switchChain=()=>wallet.request({method:'wallet_switchEthereumChain',params:[{chainId:'0x61'}]});
+     try{await switchChain()}catch(error){
+       if(Number(error.code)!==4902)throw error;
+       $('status').textContent='Approve adding BSC testnet (97) in your wallet.';
+       await wallet.request({method:'wallet_addEthereumChain',params:[{
+         chainId:'0x61',chainName:'BNB Smart Chain Testnet',
+         nativeCurrency:{name:'Test BNB',symbol:'tBNB',decimals:18},
+         rpcUrls:['https://data-seed-prebsc-1-s1.bnbchain.org:8545'],
+         blockExplorerUrls:['https://testnet.bscscan.com']
+       }]});
+       if(!await onTestnet())await switchChain();
+     }
+   }
+ }
+ if(!await onTestnet())throw Error('Switch to BSC testnet (97) and estimate again.');
+ const provider=new ethers.BrowserProvider(wallet);
+ const signer=await provider.getSigner();
+ const {abi,bytecode}=await (await fetch('/contract.json')).json();
+ const tx=await new ethers.ContractFactory(abi,bytecode).getDeployTransaction(p);
+ const id=signer.address+tx.data+JSON.stringify(labels);
+ if(!send){
+ const gas=await signer.estimateGas(tx);
+ const bal=await provider.getBalance(signer.address);
+ $('status').textContent='Signer '+signer.address+'\nBalance '+ethers.formatEther(bal)+' tBNB\nEstimated gas '+gas+' units. Check fees in wallet.';
+ if(!bal)throw Error('The signer needs testnet tBNB for gas.');
+ plan=id;
+ }else{
+ if(plan!==id)throw Error('Review the circle again.');
+ const sent=await signer.sendTransaction({...tx,chainId:97});
+ hash=sent.hash;
+ $('receipt').href='https://testnet.bscscan.com/tx/'+hash;
+ $('receipt').textContent='View transaction on BscScan';
+ $('status').textContent='Waiting for confirmation…';
+ const r=await sent.wait();
+ const c=new ethers.Contract(r.contractAddress,abi,provider);
+ for(let i=0;i<3;i++)if(await c.party(i)!==p[i])throw Error('Party mismatch');
+ remember(r.contractAddress,labels,hash,'Deployment');
+ $('open').href=link(r.contractAddress,labels);$('open').hidden=false;
+ $('status').textContent='Deployed and all three addresses verified. Save this contract address.\n'+r.contractAddress;
+ }
+ }catch(e){reset();$('status').textContent=(hash?'Check the submitted transaction before retrying. ':'')+(Number(e.code)===4001?'Wallet request declined. Click Connect & estimate to retry.': [4200,-32601].includes(Number(e.code))?'Switch to BSC testnet (97) manually in your wallet and retry.':e.shortMessage||e.message)}
+ finally{$('review').disabled=!!hash;$('send').disabled=!plan||!!hash;document.querySelectorAll('input').forEach(x=>x.disabled=!!hash)}
+}
+$('review').onclick=()=>run(false);$('send').onclick=()=>run(true);

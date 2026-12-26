@@ -1,0 +1,26 @@
+{
+  "name": "loop",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "hardhat test",
+    "start": "hardhat compile && node bundle.js && node ../server.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "devDependencies": {
+    "@fhevm/hardhat-plugin": "^0.4.2",
+    "@fhevm/solidity": "^0.11.1",
+    "@nomicfoundation/hardhat-ethers": "^3.1.4",
+    "ethers": "^6.18.0",
+    "hardhat": "^2.30.0",
+    "solc": "^0.8.28"
+  },
+  "dependencies": {
+    "@zama-fhe/sdk": "^3.10.0",
+    "esbuild": "^0.28.2"
+  }
+}
