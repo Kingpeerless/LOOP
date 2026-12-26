@@ -5,11 +5,11 @@ with sync_playwright() as w:
  p=b.new_page(viewport={'width':1366,'height':820})
  p.goto('http://127.0.0.1:8791/')
  p.click('#motion')
- for i,label in enumerate(['₦200k','₦100k','₦0']):
+ for i,label in enumerate(['₦200k','₦100k','₦0','₦50k']):
   p.locator('.tag').nth(i).click()
   assert p.inner_text('.focus strong')==label
  p.locator('.tag').last.click()
- assert p.inner_text('.focus strong')=='75%'
+ assert p.inner_text('.focus strong')=='77.42%'
  p.click('#motion')
  p.screenshot(path='/tmp/plus.png',full_page=True)
  p.goto('http://127.0.0.1:8791/demo.html')

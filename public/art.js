@@ -15,7 +15,7 @@ function frame(ms){
   const f=k*pi/47;
   ctx.beginPath();
   for(let j=0;j<=220;j++){
-   let a=j*pi/110,b=f+3*a+t,z=Math.sin(b),r=159+44*Math.cos(b)+30*Math.cos(a*3+t*.6)+14*Math.sin(b+3*a);
+   let a=j*pi/110,b=f+4*a+t,z=Math.sin(b),r=159+44*Math.cos(b)+30*Math.cos(a*4+t*.6)+14*Math.sin(b+4*a);
    let u=r*Math.sin(a)+z*27,w=-r*Math.cos(a)+z*35;
    ctx.lineTo(275+u+px*z*35,278+w+py*z*35)
   }
@@ -38,7 +38,7 @@ chips.forEach((item,j)=>{
  const active=item.getAttribute('aria-pressed')==='true';
  chips.forEach(b=>b.setAttribute('aria-pressed',String(!active&&b===item)));
  const label=document.querySelector('.focus');
- label.querySelector('strong').textContent=active?'75%':['₦200k','₦100k','₦0'][j];
+ label.querySelector('strong').textContent=active?'77.42%':['₦200k','₦100k','₦0','₦50k'][j];
  label.querySelector('small').textContent=active?'Debt offset':'Owed after';
  }
 })

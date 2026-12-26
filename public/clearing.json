@@ -1,0 +1,11 @@
+{
+  "format": "LOOP-Plus-1",
+  "chain": 97,
+  "address": "0xF23c5dA19E2BBCcc27e9A70942d1434df7D356c8",
+  "participants": 4,
+  "revision": "1",
+  "block": 150788655,
+  "blockHash": "0x9fd50318ce713da10cb04d66dbdcba6942fb97fd52eb6b92d5e37de71a3c5bf6",
+  "transaction": "0xc2657b6df412385baaa4d8e4eb140a50f002e977048fefe5a56bb25a645ec218",
+  "commitment": "0x231741445680f8173e3914204159f9afdd19e384546fef5f95cef4560a04fc33"
+}

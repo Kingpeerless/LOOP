@@ -1,0 +1,37 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LOOP • Dashboard</title><link rel="stylesheet" href="style.css"><body><div class="wrap"><header><a class="logo" href="index.html"><i></i>LOOP</a><nav><a class="" href="index.html">Overview</a><a class="" href="demo.html">Simulator</a><a  href="history.html">Activity</a><a aria-current="page" class="active" href="dashboard.html">Dashboard</a></nav><a class="btn" href="circles.html">Open app →</a></header><main>
+<div class="grid ledger">
+<section>
+<small class="dot">Business dashboard / BSC testnet</small>
+<h2>What’s left?</h2>
+<p id="scope">Practice circle · no wallet needed. Switch to your saved circles for private totals.</p>
+<div class="actions"><button id="practice">Practice</button><button class="primary" id="live">Saved circles →</button></div>
+<div id="totals" aria-live="polite"></div>
+<p id="detail" class="note"></p>
+<div id="book"></div>
+<button hidden id="erase">Hide private totals</button>
+</section>
+<aside class="panel">
+<section id="lab">
+<small>Simulation / synthetic amounts</small><h2>Build a circle</h2><div class="unitBox"><label for="unit">Invoice currency</label><select id="unit"></select><span>Changes the unit only. No exchange rate is applied.</span></div>
+<p>Each business owes the next. Change the bills or add a business to see how the smallest invoice limits clearing.</p>
+<div id="bills"></div>
+<div class="row"><button id="add">+ Business</button><button id="remove">− Business</button></div>
+</section>
+<section id="saved" hidden>
+<small>Last seen / this browser</small><h2>Circle history</h2>
+<p>Open a circle to review, dispute or approve invoices. Reveal reads up to 50 saved circles for the current wallet. Only submitted outgoing bills count. Open amounts may change.</p>
+<button id="reveal" class="primary">Connect & reveal totals</button>
+<pre id="feedback" role="status"></pre>
+<div id="recent"></div>
+<a class="btn" href="create.html">Create circle →</a>
+</section>
+</aside></div>
+<section class="panel" id="verify">
+<small>LOOP Plus / Public verification</small>
+<h2>Check a clearing receipt</h2>
+<p>Choose a Plus JSON receipt. A BSC testnet RPC checks the contract code, unanimous approval, encrypted invoice references and clearing event. This verifies clearing, not payment or any specific amount. The RPC sees your request and circle address.</p>
+<input type="file" id="file" accept=".json" aria-label="Receipt file">
+<button id="check">Verify on BSC testnet</button>
+<pre id="result" role="status"></pre><a id="tx" target="_blank" rel="noreferrer"></a>
+</section></main><footer>LOOP / test invoices only</footer></div>
+<script src="units.js"></script><script src="common.js"></script><script src="ethers.js"></script><script src="proof.js"></script><script src="dashboard.js"></script></body></html>

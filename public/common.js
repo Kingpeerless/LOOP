@@ -29,5 +29,5 @@ function download(name,data){
  a.download=name+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
 }
 function validLabels(list){
- return Array.isArray(list)&&list.length===3&&list.every(s=>typeof s==='string'&&s.trim()===s&&s.length>0&&s.length<=24&&!/[\p{Cc}\p{Cf}]/u.test(s))&&new Set(list.map(s=>s.normalize('NFKC').toLowerCase())).size===3;
+ return Array.isArray(list)&&list.length>=3&&list.length<=6&&list.every(s=>typeof s==='string'&&s.trim()===s&&s.length>0&&s.length<=24&&!/[\p{Cc}\p{Cf}]/u.test(s))&&new Set(list.map(s=>s.normalize('NFKC').toLowerCase())).size===list.length;
 }

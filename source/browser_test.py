@@ -9,7 +9,7 @@ with sync_playwright() as w:
   p.click('#review')
   p.wait_for_function("s=>document.querySelector('#status').textContent.includes(s)",arg=s,timeout=3000)
   print(p.inner_text('#status'))
- check('three different')
+ check('different nonzero')
  for i in range(3):p.locator('.addr').nth(i).fill('0x'+str(i+1)*40)
  check('No browser')
  p.evaluate("""window.ethereum={request:async({method})=>({eth_chainId:'0x38'})[method]}""")

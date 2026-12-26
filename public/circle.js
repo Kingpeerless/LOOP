@@ -26,9 +26,11 @@ $('invite').onclick=async()=>{
  try{await navigator.clipboard.writeText(href);$('invite').textContent='Copied'}catch{prompt('Copy this invite',href)}
 };
 const wallet=window.ethereum;
+let plus=false,artifact,n=3,full=7,revision=0n;
 let c,who,i,parties,submitted,approved,closed,cancelled,sdk,busy=false,verified=false;
 const say=t=>$('status').textContent=t;
-const fmt=n=>'₦'+BigInt(n).toLocaleString('en-NG');
+let denomination=legacyUnit;
+const fmt=n=>displayBill(n,denomination);
 const has=(mask,j)=>!!(mask&(1<<j));
 const short=a=>a.slice(0,6)+'…'+a.slice(-4);
 let ready=false,reviewEpoch=0;
@@ -39,7 +41,7 @@ function lock(){
 }
 function hide(){
  reviewEpoch++;
- verified=false;
+ verified=false;$('dispute').hidden=true;
  $('values').replaceChildren();$('values').hidden=true;
  $('send').hidden=true;
 }
@@ -74,12 +76,25 @@ async function connect(){
  if(!await onTestnet())throw Error('Switch to BSC testnet (97) and estimate again.');
  const provider=new ethers.BrowserProvider(wallet);
  const signer=await provider.getSigner();
- const {abi,deployedBytecode}=await (await fetch('/contract.json')).json();
- if(await provider.getCode(address)!==deployedBytecode)throw Error('The contract does not match this build. No action taken.');
+ const code=await provider.getCode(address);
+ artifact=await (await fetch('/currency.json')).json();
+ const modern=code===artifact.deployedBytecode;
+ if(!modern)artifact=await (await fetch('/plus.json')).json();
+ plus=modern||code===artifact.deployedBytecode;
+ if(!plus)artifact=await (await fetch('/contract.json')).json();
+ const {abi,deployedBytecode}=artifact;
+ if(code!==deployedBytecode)throw Error('The contract does not match this build. No action taken.');
  const contract=new ethers.Contract(address,abi,signer);
+ denomination=modern?await chainUnit(contract):legacyUnit;
+ const precision=denomination.digits?denomination.digits+' decimal places':'whole units';
+ $('unitBadge').textContent=denomination.code+' · '+precision;
+ document.querySelector('label[for="amount"]').textContent='Outgoing invoice · '+denomination.code;
+ n=plus?Number(await contract.size()):3;
+ full=(1<<n)-1;
+ if(names.length!==n)names=Array.from({length:n},(_,j)=>'Business '+'ABCDEF'[j]);
  parties=await Promise.all(names.map((_,j)=>contract.party(j)));
  $('members').replaceChildren();
- parties.forEach((a,j)=>record($('members'),explorer+'address/'+a,'ABC'[j]+' · '+names[j],a));
+ parties.forEach((a,j)=>record($('members'),explorer+'address/'+a,'ABCDEF'[j]+' · '+names[j],a));
  i=parties.indexOf(signer.address);
  if(i<0)throw Error('Choose a registered participant in Rabby and reconnect.');
  who=signer.address;c=contract;
@@ -88,21 +103,24 @@ async function connect(){
 }
 async function refresh(){
  hide();lock();await check();
+ revision=plus?await c.revision():0n;
  const data=await Promise.all([c.submitted(),c.approved(),c.closed(),c.cancelled()]);
  [submitted,approved,closed,cancelled]=[Number(data[0]),Number(data[1]),...data.slice(2)];
  await check();ready=true;
- remember(address,names,null,null,closed?'Cleared':cancelled?'Cancelled':submitted===7?'Awaiting approvals':'Collecting invoices');
+ $('proof').hidden=!plus||!closed;
+ remember(address,names,null,null,closed?'Cleared':cancelled?'Cancelled':submitted===full?'Awaiting approvals':'Collecting invoices');
  $('title').textContent=names[i];
- const count=mask=>[0,1,2].filter(j=>has(mask,j)).length;
+ const count=mask=>names.map((_,k)=>k).filter(j=>has(mask,j)).length;
  $('progress').hidden=false;
  $('progress').replaceChildren();
  for(const [label,value] of [['Invoices',count(submitted)],['Approvals',count(approved)]]){
   const box=document.createElement('div');
-  box.textContent=label+' · '+value+'/3';
-  for(let j=0;j<3;j++){const mark=document.createElement('i');if(j<value)mark.className='on';box.append(mark)}
+  box.style.setProperty('--count',n);const title=document.createElement('span');title.textContent=label+' · '+value+'/'+n;box.append(title);
+  for(let j=0;j<n;j++){const mark=document.createElement('i');mark.style.width=(94/n-3)+'%';if(j<value)mark.className='on';box.append(mark)}
   $('progress').append(box);
  }
- $('intro').textContent=short(who)+'  /  '+(cancelled?'Circle cancelled':closed?'Clearing complete':'You owe '+names[(i+1)%3]+'. '+names[(i+2)%3]+' owes you.');
+ $('intro').textContent=short(who)+'  /  '+(cancelled?'Circle cancelled':closed?'Clearing complete':'You owe '+names[(i+1)%n]+'. '+names[(i+n-1)%n]+' owes you.');
+ if(revision>0n)$('intro').textContent+=' · Revision '+revision+(submitted!==full&&!cancelled?' · Replacement required':'');
  $('roster').replaceChildren();
  parties.forEach((a,j)=>{
  const row=document.createElement('div');row.className='row';row.title=a;
@@ -113,9 +131,9 @@ async function refresh(){
  });
  $('refresh').hidden=false;$('cancel').hidden=closed||cancelled;
  $('entry').hidden=cancelled||closed||has(submitted,i);
- $('review').hidden=cancelled||(has(submitted,i)&&submitted!==7);
- $('review').textContent=closed?'Reveal remaining balances':submitted===7?'Review both invoices':'Encrypt & submit';
- say(cancelled?'No clearing took place.':closed?'All parties approved. Reveal your two updated balances.':submitted===7?'Decrypt and check both amounts before approving.':has(submitted,i)?'Waiting for all three invoices. Refresh after other submissions.':'Use a synthetic amount. Once submitted, it cannot be edited.');
+ $('review').hidden=cancelled||(has(submitted,i)&&submitted!==full);
+ $('review').textContent=closed?'Reveal remaining balances':submitted===full?'Review both invoices':'Encrypt & submit';
+ say(cancelled?'No clearing took place.':closed?'All parties approved. Reveal your two updated balances.':submitted===full?'Decrypt and check both amounts before approving.':has(submitted,i)?'Waiting for all invoices. Refresh after other submissions.':'Use a synthetic amount. Once submitted, it cannot be edited.');
 }
 async function cryptoClient(){
  if(!sdk)sdk=(await import('/sdk.js')).make(wallet);
@@ -125,11 +143,12 @@ async function transact(method,args){
  await check();
  if(!ready)throw Error('Refresh the circle before continuing.');
  const live=await Promise.all([c.submitted(),c.approved(),c.closed(),c.cancelled()]);
- if(Number(live[0])!==submitted||Number(live[1])!==approved||live[2]||live[3]){
+ if((plus&&await c.revision()!==revision)||Number(live[0])!==submitted||Number(live[1])!==approved||live[2]||live[3]){
   await refresh();say('The circle changed. Check its new status before continuing.');return
  }
  await check();
- if(method==='approve'&&!verified)throw Error('Review the amounts again.');
+ if(['approve','dispute'].includes(method)&&!verified)throw Error('Review the amounts again.');
+ if(plus&&['approve','dispute'].includes(method))args.push(revision);
  const tx=await c[method](...args,{chainId:97});
  hide();lock();$('amount').value='';
  $('receipt').href='https://testnet.bscscan.com/tx/'+tx.hash;
@@ -145,27 +164,29 @@ async function next(){
  if(!ready)return refresh();
  await check();
  if(!has(submitted,i)){
- const n=$('amount').value.trim();
- if(!/^[1-9][0-9]{0,19}$/.test(n)||BigInt(n)>=2n**64n)throw Error('Enter a positive whole number below 2⁶⁴.');
- if(!confirm('Submit '+fmt(n)+' owed to '+names[(i+1)%3]+'? This test invoice cannot be edited.'))return;
+ const amountText=$('amount').value.trim();
+ const amount=parseBill(amountText,denomination);
+ if(!amount)throw Error('Enter a positive '+denomination.code+' amount within the 64-bit limit. Maximum decimal places '+denomination.digits+'.');
+ if(!confirm('Submit '+fmt(amount)+' owed to '+names[(i+1)%n]+'? This test invoice cannot be edited.'))return;
  say('Encrypting locally. The first key download can take a minute.');
- const out=await (await cryptoClient()).encrypt({contractAddress:address,userAddress:who,values:[{type:'euint64',value:BigInt(n)}]});
+ const out=await (await cryptoClient()).encrypt({contractAddress:address,userAddress:who,values:[{type:'euint64',value:amount}]});
  say('Review the encrypted submission in Rabby.');
  return transact('submit',[i,out.encryptedValues[0],out.inputProof]);
  }
  hide();const epoch=reviewEpoch;say('Review the one-day decryption permission in Rabby.');
- const handles=await Promise.all([c.due(i),c.due((i+2)%3)]);
+ const handles=await Promise.all([c.due(i),c.due((i+n-1)%n)]);
  const amounts=await (await cryptoClient()).decryption.decryptValues(handles.map(encryptedValue=>({encryptedValue,contractAddress:address})));
  await check();
  if(await c.closed()!==closed||await c.cancelled())return refresh();
  await check();if(epoch!==reviewEpoch)return;
  const lines=handles.map((h,j)=>{
  const row=document.createElement('div');
- row.textContent=(j?names[(i+2)%3]+' owes you':'You owe '+names[(i+1)%3])+' · '+fmt(amounts[h]);return row;
+ row.textContent=(j?names[(i+n-1)%n]+' owes you':'You owe '+names[(i+1)%n])+' · '+fmt(amounts[h]);return row;
  });
  $('values').replaceChildren(...lines);$('values').hidden=false;
- verified=true;$('send').hidden=closed||has(approved,i);
- say(closed?'Remaining obligations after clearing.':has(approved,i)?'You have already approved.':'Check both invoices. The third approval clears the circle.');
+ if(closed) settlementGuide($('values'),[{from:'You',to:names[(i+1)%n],unit:denomination,amount:amounts[handles[0]]}]);
+ $('dispute').hidden=!plus||closed;verified=true;$('send').hidden=closed||has(approved,i);
+ say(closed?'Remaining obligations after clearing.':has(approved,i)?'You have already approved.':'Check both invoices. The final approval clears the circle.');
 }
 function bind(id,fn){
  $(id).onclick=async()=>{
@@ -180,14 +201,23 @@ function bind(id,fn){
 }
 bind('review',next);bind('refresh',refresh);
 bind('send',async()=>{if(verified&&confirm('Approve both invoices and authorize clearing when everyone agrees?'))await transact('approve',[i])});
-bind('cancel',async()=>{if(confirm('Permanently cancel this circle for all three businesses? A new deployment will be required.'))await transact('cancel',[i])});
+bind('dispute',async()=>{
+ if(verified&&plus&&!closed&&confirm('Reject your incoming invoice? Its sender must replace it. All approvals reset and the dispute is public.'))await transact('dispute',[i]);
+});
+bind('proof',async()=>{
+ await check();
+ const proof=await clearingProof(ethers,c.runner.provider,artifact,address);
+ download('LOOP-clearing-'+address,proof);
+ say('Receipt exported without amounts. Verify it on the dashboard.');
+});
+bind('cancel',async()=>{if(confirm('Permanently cancel this circle for all businesses? A new deployment will be required.'))await transact('cancel',[i])});
 
 setInterval(async()=>{
  if(!ready||!c||busy||verified||closed||cancelled||document.hidden)return;
  busy=true;
  try{
  const state=await Promise.all([c.submitted(),c.approved(),c.cancelled()]);
- if(Number(state[0])!==submitted||Number(state[1])!==approved||state[2])await refresh();
+ if((plus&&await c.revision()!==revision)||Number(state[0])!==submitted||Number(state[1])!==approved||state[2])await refresh();
  }catch{say('Live refresh unavailable. Check your connection and refresh.')}
  finally{busy=false}
 },30000);
